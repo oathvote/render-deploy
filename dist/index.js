@@ -48167,6 +48167,8 @@ class Action {
             core.debug(`wait_deploy: ${waitDeploy}`);
             const ref = core.getInput('ref');
             core.debug(`ref: ${ref}`);
+            const skip_commit_id = core.getBooleanInput('skip_commit_id');
+            core.debug(`skip_commit_id: ${skip_commit_id}`);
             const createGithubDeployment = core.getBooleanInput('github_deployment');
             core.debug(`github_deployment: ${createGithubDeployment}`);
             const githubToken = core.getInput('github_token');
@@ -48177,18 +48179,25 @@ class Action {
             const [owner, repo] = process.env.GITHUB_REPOSITORY.split('/');
             const renderService = new RenderService({ apiKey, serviceId });
             const githubService = new GitHubService({ githubToken, owner, repo });
+            let deployId = '';
             let commitSHA = process.env.GITHUB_SHA;
-            if (ref) {
-                core.debug(`Resolving ref "${ref}" to a commit SHA...`);
-                commitSHA = await githubService.resolveRef(ref);
-                core.debug(`Resolved ref "${ref}" to commit "${commitSHA}"`);
+            if (ref && skip_commit_id) {
+                core.error('Cannot use ref and skip_commit_id together');
+                return core.setFailed('Cannot use ref and skip_commit_id together');
             }
-            core.debug(`Triggering Deploy on render.com for service ${serviceId}, commit: ${commitSHA}`);
-            const deployId = await renderService.triggerDeploy({
-                clearCache,
-                commitSHA,
-            });
-            core.debug(`Deploy triggered. Deploy ID: ${deployId}`);
+            if (ref || skip_commit_id) {
+                if (ref) {
+                    core.debug(`Resolving ref "${ref}" to a commit SHA...`);
+                    commitSHA = await githubService.resolveRef(ref);
+                    core.debug(`Resolved ref "${ref}" to commit "${commitSHA}"`);
+                }
+                core.debug(`Triggering Deploy on render.com for service ${serviceId}, commit: ${commitSHA}`);
+                deployId = await renderService.triggerDeploy({
+                    clearCache,
+                    commitSHA: ref ? commitSHA : undefined,
+                });
+                core.debug(`Deploy triggered. Deploy ID: ${deployId}`);
+            }
             let serviceUrl = '';
             let deploymentId = 0;
             if (createGithubDeployment) {
