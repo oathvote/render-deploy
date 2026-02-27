@@ -34,7 +34,7 @@ export class RenderService {
   async triggerDeploy(options: DeployOptions): Promise<string> {
     // subtracting 10 seconds to avoid clock-sync issues.
     const currentTime = new Date(Date.now() - 10000).toISOString()
-
+    
     const response = await this.client.post('/deploys', {
       clearCache: options.clearCache ? 'clear' : 'do_not_clear',
       commitId: options.commitSHA ? options.commitSHA : undefined,
@@ -111,7 +111,7 @@ interface DeployOptions {
   /** Clear build cache. */
   clearCache?: boolean
   /** Specify what commit to deploy */
-  commitSHA?: string
+  commitSHA?: string | null
 }
 
 interface RenderOptions {

@@ -16,6 +16,7 @@ const originalEnv = process.env
 beforeEach(() => {
   vi.spyOn(WaitHelper, 'wait').mockResolvedValue()
   process.env = { ...originalEnv }
+  process.env['INPUT_SKIP_COMMIT_ID'] = 'false'
 })
 
 afterEach(() => {
@@ -56,10 +57,14 @@ describe('Inputs', () => {
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_CLEAR_CACHE'] = 'true'
+    process.env['INPUT_REF'] = commitSHA
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
     process.env['GITHUB_REPOSITORY'] = 'action/test'
     process.env['GITHUB_SHA'] = commitSHA
 
+    vi.spyOn(GitHubService.prototype, 'resolveRef').mockResolvedValueOnce(
+      commitSHA,
+    )
     const spy = vi
       .spyOn(RenderService.prototype, 'triggerDeploy')
       .mockResolvedValueOnce('')
@@ -169,6 +174,86 @@ describe('Inputs', () => {
       commitSHA: refSHA,
     })
   })
+
+  test('should deploy without commit when skip_commit_id is true', async () => {
+    process.env['INPUT_SERVICE_ID'] = 'my service id'
+    process.env['INPUT_API_KEY'] = 'my api key'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
+    process.env['INPUT_WAIT_DEPLOY'] = 'false'
+    process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
+    process.env['GITHUB_REPOSITORY'] = 'action/test'
+    process.env['GITHUB_SHA'] = 'env-sha'
+
+    const spy = vi
+      .spyOn(RenderService.prototype, 'triggerDeploy')
+      .mockResolvedValueOnce('id')
+
+    await new Action().run()
+
+    expect(spy).toHaveBeenCalledWith({
+      clearCache: false,
+      commitSHA: undefined,
+    })
+  })
+
+  test('should pass clear_cache when skip_commit_id is true', async () => {
+    process.env['INPUT_SERVICE_ID'] = 'my service id'
+    process.env['INPUT_API_KEY'] = 'my api key'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
+    process.env['INPUT_CLEAR_CACHE'] = 'true'
+    process.env['INPUT_WAIT_DEPLOY'] = 'false'
+    process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
+    process.env['GITHUB_REPOSITORY'] = 'action/test'
+    process.env['GITHUB_SHA'] = 'env-sha'
+
+    const spy = vi
+      .spyOn(RenderService.prototype, 'triggerDeploy')
+      .mockResolvedValueOnce('id')
+
+    await new Action().run()
+
+    expect(spy).toHaveBeenCalledWith({
+      clearCache: true,
+      commitSHA: undefined,
+    })
+  })
+
+  test('should not deploy when skip_commit_id is false and ref is not set', async () => {
+    process.env['INPUT_SERVICE_ID'] = 'my service id'
+    process.env['INPUT_API_KEY'] = 'my api key'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'false'
+    process.env['INPUT_WAIT_DEPLOY'] = 'false'
+    process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
+    process.env['GITHUB_REPOSITORY'] = 'action/test'
+    process.env['GITHUB_SHA'] = 'env-sha'
+
+    const spy = vi.spyOn(RenderService.prototype, 'triggerDeploy')
+
+    await new Action().run()
+
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  test('should fail when ref and skip_commit_id are both set', async () => {
+    process.env['INPUT_SERVICE_ID'] = 'my service id'
+    process.env['INPUT_API_KEY'] = 'my api key'
+    process.env['INPUT_REF'] = 'main'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
+    process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_WAIT_DEPLOY'] = 'false'
+    process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
+    process.env['GITHUB_REPOSITORY'] = 'action/test'
+
+    const coreSpy = vi.spyOn(core, 'setFailed')
+
+    await new Action().run()
+
+    expect(coreSpy).toHaveBeenCalledWith(
+      'Cannot use ref and skip_commit_id together',
+    )
+  })
 })
 
 describe('Deploy', () => {
@@ -178,6 +263,7 @@ describe('Deploy', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -196,6 +282,7 @@ describe('Deploy', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'true'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -217,6 +304,7 @@ describe('Deploy', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'true'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -247,6 +335,7 @@ describe('Deploy', () => {
       process.env['INPUT_SERVICE_ID'] = 'my service id'
       process.env['INPUT_API_KEY'] = 'my api key'
       process.env['INPUT_CLEAR_CACHE'] = 'false'
+      process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
       process.env['INPUT_WAIT_DEPLOY'] = 'true'
       process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -272,6 +361,7 @@ describe('Deploy', () => {
       process.env['INPUT_SERVICE_ID'] = 'my service id'
       process.env['INPUT_API_KEY'] = 'my api key'
       process.env['INPUT_CLEAR_CACHE'] = 'false'
+      process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
       process.env['INPUT_WAIT_DEPLOY'] = 'true'
       process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -297,6 +387,7 @@ describe('Deploy', () => {
       process.env['INPUT_SERVICE_ID'] = 'my service id'
       process.env['INPUT_API_KEY'] = 'my api key'
       process.env['INPUT_CLEAR_CACHE'] = 'false'
+      process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
       process.env['INPUT_WAIT_DEPLOY'] = 'true'
       process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -322,6 +413,7 @@ describe('Deploy', () => {
       process.env['INPUT_SERVICE_ID'] = 'my service id'
       process.env['INPUT_API_KEY'] = 'my api key'
       process.env['INPUT_CLEAR_CACHE'] = 'false'
+      process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
       process.env['INPUT_WAIT_DEPLOY'] = 'true'
       process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -350,6 +442,7 @@ describe('Render error handling', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -371,6 +464,7 @@ describe('Render error handling', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -392,6 +486,7 @@ describe('Render error handling', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -413,6 +508,7 @@ describe('Render error handling', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -434,6 +530,7 @@ describe('Render error handling', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -455,6 +552,7 @@ describe('Render error handling', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -478,6 +576,7 @@ describe('GitHub deployment', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'false'
 
@@ -499,6 +598,7 @@ describe('GitHub deployment', () => {
     process.env['INPUT_SERVICE_ID'] = 'my service id'
     process.env['INPUT_API_KEY'] = 'my api key'
     process.env['INPUT_CLEAR_CACHE'] = 'false'
+    process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
     process.env['INPUT_WAIT_DEPLOY'] = 'false'
     process.env['INPUT_GITHUB_DEPLOYMENT'] = 'true'
 
@@ -528,6 +628,7 @@ describe('GitHub deployment', () => {
       process.env['INPUT_SERVICE_ID'] = 'my service id'
       process.env['INPUT_API_KEY'] = 'my api key'
       process.env['INPUT_CLEAR_CACHE'] = 'false'
+      process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
       process.env['INPUT_WAIT_DEPLOY'] = 'false'
       process.env['INPUT_GITHUB_DEPLOYMENT'] = 'true'
 
@@ -560,6 +661,7 @@ describe('GitHub deployment', () => {
       process.env['INPUT_SERVICE_ID'] = 'my service id'
       process.env['INPUT_API_KEY'] = 'my api key'
       process.env['INPUT_CLEAR_CACHE'] = 'false'
+      process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
       process.env['INPUT_WAIT_DEPLOY'] = 'true'
       process.env['INPUT_GITHUB_DEPLOYMENT'] = 'true'
 
@@ -596,6 +698,7 @@ describe('GitHub deployment', () => {
       process.env['INPUT_SERVICE_ID'] = 'my service id'
       process.env['INPUT_API_KEY'] = 'my api key'
       process.env['INPUT_CLEAR_CACHE'] = 'false'
+      process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
       process.env['INPUT_WAIT_DEPLOY'] = 'true'
       process.env['INPUT_GITHUB_DEPLOYMENT'] = 'true'
 
@@ -634,6 +737,7 @@ describe('GitHub deployment', () => {
       process.env['INPUT_SERVICE_ID'] = 'my service id'
       process.env['INPUT_API_KEY'] = 'my api key'
       process.env['INPUT_CLEAR_CACHE'] = 'false'
+      process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
       process.env['INPUT_WAIT_DEPLOY'] = 'true'
       process.env['INPUT_GITHUB_DEPLOYMENT'] = 'true'
 
@@ -672,6 +776,7 @@ describe('GitHub deployment', () => {
       process.env['INPUT_SERVICE_ID'] = 'my service id'
       process.env['INPUT_API_KEY'] = 'my api key'
       process.env['INPUT_CLEAR_CACHE'] = 'false'
+      process.env['INPUT_SKIP_COMMIT_ID'] = 'true'
       process.env['INPUT_WAIT_DEPLOY'] = 'true'
       process.env['INPUT_GITHUB_DEPLOYMENT'] = 'true'
 
