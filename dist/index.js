@@ -48185,13 +48185,16 @@ class Action {
                 core.error('Cannot use ref and skip_commit_id together');
                 return core.setFailed('Cannot use ref and skip_commit_id together');
             }
+            let deployedCommitSHA = null;
             if (ref || skip_commit_id) {
                 if (ref) {
                     core.debug(`Resolving ref "${ref}" to a commit SHA...`);
                     commitSHA = await githubService.resolveRef(ref);
-                    core.debug(`Resolved ref "${ref}" to commit "${commitSHA}"`);
+                    deployedCommitSHA = commitSHA;
+                    core.debug(`Resolved ref "${ref}" to commit "${deployedCommitSHA}"`);
                 }
-                core.debug(`Triggering Deploy on render.com for service ${serviceId}, commit: ${commitSHA}`);
+                const deployCommitLabel = deployedCommitSHA ? `commit "${deployedCommitSHA}"` : `latest commit in service branch`;
+                core.debug(`Triggering Deploy on render.com for service ${serviceId}, commit: ${deployCommitLabel}`);
                 deployId = await renderService.triggerDeploy({
                     clearCache,
                     commitSHA: ref ? commitSHA : undefined,

@@ -40,7 +40,7 @@ export default class Action {
       const renderService = new RenderService({ apiKey, serviceId })
       const githubService = new GitHubService({ githubToken, owner, repo })
 
-      let deployId: string = '';
+      let deployId = '';
 
       let commitSHA: string = process.env.GITHUB_SHA as string
       if (ref && skip_commit_id) {
@@ -48,16 +48,19 @@ export default class Action {
         return core.setFailed('Cannot use ref and skip_commit_id together')
       }
 
+      let deployedCommitSHA: string | null = null;
+
       if (ref || skip_commit_id) {
         if (ref) {
           core.debug(`Resolving ref "${ref}" to a commit SHA...`)
           commitSHA = await githubService.resolveRef(ref)
-          core.debug(`Resolved ref "${ref}" to commit "${commitSHA}"`)
+          deployedCommitSHA = commitSHA;
+          core.debug(`Resolved ref "${ref}" to commit "${deployedCommitSHA}"`)
         }
-        // When skip_commit_id: commitSHA stays as GITHUB_SHA (for debug message only)
+        const deployCommitLabel = deployedCommitSHA ? `commit "${deployedCommitSHA}"` : `latest commit in service branch`;
 
         core.debug(
-          `Triggering Deploy on render.com for service ${serviceId}, commit: ${commitSHA}`,
+          `Triggering Deploy on render.com for service ${serviceId}, commit: ${deployCommitLabel}`,
         )
         deployId = await renderService.triggerDeploy({
           clearCache,
