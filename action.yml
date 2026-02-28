@@ -30,6 +30,10 @@ inputs:
   ref:
     required: false
     description: 'Specify what git ref to deploy. If a branch, deploys the latest commit in this branch. If a tag, deploys the commit related to that tag.'
+  skip_commit_id:
+    required: false
+    default: 'false'
+    description: 'Deploy without specifying a commit (for cron jobs, where the parameter is not supported)'
 runs:
   using: 'node20'
   main: 'dist/index.js'
