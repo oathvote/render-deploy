@@ -35,7 +35,7 @@ inputs:
     default: 'false'
     description: 'Deploy without specifying a commit (for cron jobs, where the parameter is not supported)'
 runs:
-  using: 'node20'
+  using: 'node24'
   main: 'dist/index.js'
 branding:
   icon: 'upload-cloud'
